@@ -1502,6 +1502,13 @@
       -webkit-overflow-scrolling: touch;
       overscroll-behavior-x: contain;
       max-width: 100%;
+      contain: layout style;
+    }
+
+    .mp-stock-card,
+    .broker-card,
+    .prompt-card {
+      contain: layout style;
     }
 
     @media (max-width: 1024px) {
@@ -2636,6 +2643,7 @@
           };
         }
 
+        invalidatePortfolioCache();
         return true;
       }
 
@@ -2719,10 +2727,20 @@
         }
       }
 
+      let portfolioVersion = 1;
+      let cachedPortfolioVersion = -1;
+      let cachedPortfolioResult = null;
+      let idbSaveTimer = null;
+      let quotaCheckTimer = null;
+
+      function invalidatePortfolioCache() {
+        portfolioVersion += 1;
+      }
+
       function saveState() {
+        invalidatePortfolioCache();
         const nowIso = new Date().toISOString();
         lastSavedAt = nowIso;
-        const payload = buildStatePayload();
 
         // 1. Synchronous mirror to LocalStorage
         try {
@@ -2736,14 +2754,18 @@
           // Ignore storage errors
         }
 
-        // 2. Asynchronous primary write to IndexedDB
+        // 2. Debounced asynchronous primary write to IndexedDB
         if (dbInstance) {
-          try {
-            const tx = dbInstance.transaction(['appState'], 'readwrite');
-            tx.objectStore('appState').put(payload, 'current');
-          } catch (e) {
-            // Ignore IDB write error
-          }
+          if (idbSaveTimer) clearTimeout(idbSaveTimer);
+          idbSaveTimer = setTimeout(() => {
+            try {
+              const payload = buildStatePayload();
+              const tx = dbInstance.transaction(['appState'], 'readwrite');
+              tx.objectStore('appState').put(payload, 'current');
+            } catch (e) {
+              // Ignore IDB write error
+            }
+          }, 60);
         }
 
         updateStorageDiagnostics();
@@ -2806,12 +2828,15 @@
         }
 
         if (quotaEl && navigator.storage && navigator.storage.estimate) {
-          navigator.storage.estimate().then((est) => {
-            if (est && typeof est.usage === 'number') {
-              const kb = (est.usage / 1024).toFixed(1);
-              quotaEl.textContent = `พื้นที่ใช้งานในเบราว์เซอร์ ~${kb} KB (บันทึกอัตโนมัติ)`;
-            }
-          }).catch(() => {});
+          if (quotaCheckTimer) clearTimeout(quotaCheckTimer);
+          quotaCheckTimer = setTimeout(() => {
+            navigator.storage.estimate().then((est) => {
+              if (est && typeof est.usage === 'number') {
+                const kb = (est.usage / 1024).toFixed(1);
+                quotaEl.textContent = `พื้นที่ใช้งานในเบราว์เซอร์ ~${kb} KB (บันทึกอัตโนมัติ)`;
+              }
+            }).catch(() => {});
+          }, 250);
         }
       }
 
@@ -3525,6 +3550,10 @@
 
       // Compute full ledger & holdings from chronological transactions
       function computePortfolio() {
+        if (cachedPortfolioVersion === portfolioVersion && cachedPortfolioResult) {
+          return cachedPortfolioResult;
+        }
+
         let cashBalance = 0;
         const brokerCashMap = {}; // broker -> cash balance
         const holdingsMap = {}; // symbol -> { symbol, qty, costBasis, netDividend, lastPrice, brokerBreakdown: { broker: qty } }
@@ -3532,6 +3561,10 @@
         const enrichedRows = [];
 
         const defaultBrokerName = brokers[0] ? brokers[0].name : 'Liberator';
+        const brokerConfigMap = new Map();
+        for (let b = 0; b < brokers.length; b++) {
+          brokerConfigMap.set(brokers[b].name, brokers[b]);
+        }
 
         for (let i = 0; i < transactions.length; i++) {
           const tx = transactions[i];
@@ -3740,7 +3773,7 @@
           const baseCostForYoc = hb.costBasis > 0 ? hb.costBasis : hb.soldCostBasis;
           const yocPct = baseCostForYoc > 0 ? (hb.netDividend / baseCostForYoc) * 100 : 0;
 
-          const bCfg = getBrokerConfig(hb.broker);
+          const bCfg = brokerConfigMap.get(hb.broker) || getBrokerConfig(hb.broker);
           const sellFeeRate = ((Number(bCfg.brokerFeePct) || 0) / 100 + (Number(bCfg.regFeePct) || 0) / 100) * 1.07;
           const estSellFeeVat = hb.qty > 0 ? marketVal * sellFeeRate : 0;
           const unrealizedPL = hb.qty > 0 ? (marketVal - estSellFeeVat - hb.costBasis) : 0;
@@ -3771,9 +3804,31 @@
           };
         });
 
+        // Index holdingsByBrokerList by symbol and by broker in a single O(N) pass
+        const rowsBySymbolMap = new Map();
+        const rowsByBrokerMap = new Map();
+        for (let i = 0; i < holdingsByBrokerList.length; i++) {
+          const r = holdingsByBrokerList[i];
+          let symArr = rowsBySymbolMap.get(r.symbol);
+          if (!symArr) {
+            symArr = [];
+            rowsBySymbolMap.set(r.symbol, symArr);
+          }
+          symArr.push(r);
+
+          if (r.qty > 0 || r.costBasis > 0 || r.netDividend > 0 || r.realizedPL !== 0 || r.soldCostBasis > 0) {
+            let brkArr = rowsByBrokerMap.get(r.broker);
+            if (!brkArr) {
+              brkArr = [];
+              rowsByBrokerMap.set(r.broker, brkArr);
+            }
+            brkArr.push(r);
+          }
+        }
+
         // Build aggregated per-Symbol rows (summing across all brokers)
         const holdingsList = Object.values(holdingsMap).map((h) => {
-          const matchingRows = holdingsByBrokerList.filter((r) => r.symbol === h.symbol);
+          const matchingRows = rowsBySymbolMap.get(h.symbol) || [];
           const hasCustomMp = marketPrices[h.symbol] !== undefined && marketPrices[h.symbol] !== null && marketPrices[h.symbol] !== '';
           const lastTradePrice = h.lastPrice;
           const currentPrice = hasCustomMp
@@ -3840,8 +3895,8 @@
         });
 
         const brokerStatsList = [...activeBrokerNames].map((bName) => {
-          const bCfg = getBrokerConfig(bName);
-          const bHoldings = holdingsByBrokerList.filter((r) => r.broker === bName && (r.qty > 0 || r.costBasis > 0 || r.netDividend > 0 || r.realizedPL !== 0 || r.soldCostBasis > 0));
+          const bCfg = brokerConfigMap.get(bName) || getBrokerConfig(bName);
+          const bHoldings = rowsByBrokerMap.get(bName) || [];
           let bCost = 0;
           let bMarketVal = 0;
           let bDividend = 0;
@@ -3890,7 +3945,7 @@
         const baseTotalCost = totalCost > 0 ? totalCost : totalSoldCost;
         const totalPLPct = baseTotalCost > 0 ? (totalPL / baseTotalCost) * 100 : 0;
 
-        return {
+        cachedPortfolioResult = {
           enrichedRows,
           holdingsList,
           holdingsByBrokerList,
@@ -3909,6 +3964,8 @@
             cashBalance
           }
         };
+        cachedPortfolioVersion = portfolioVersion;
+        return cachedPortfolioResult;
       }
 
       const ALLOC_COLORS = ['#0f766e', '#0284c7', '#7c3aed', '#ea580c', '#15803d', '#be123c', '#4338ca', '#b45309'];
@@ -3972,6 +4029,9 @@
           allocBar.innerHTML = `<div class="alloc-seg" style="width:100%; background:var(--border);"></div>`;
           allocLegend.innerHTML = `<span class="kpi-sub">ยังไม่มีสัดส่วนสินทรัพย์ — เมื่อคุณฝากเงินหรือซื้อหุ้น ระบบจะแสดงสัดส่วนพอร์ตอัตโนมัติ</span>`;
         } else {
+          const barFrag = document.createDocumentFragment();
+          const legendFrag = document.createDocumentFragment();
+
           data.holdingsList.forEach((h, idx) => {
             if (h.marketVal <= 0) return;
             const pct = (h.marketVal / totalAssetBase) * 100;
@@ -3981,12 +4041,12 @@
             seg.style.width = `${pct}%`;
             seg.style.background = color;
             seg.title = `${h.symbol}: ${formatMoney(h.marketVal)} บาท (${fmtNum.format(pct)}%)`;
-            allocBar.appendChild(seg);
+            barFrag.appendChild(seg);
 
             const chip = document.createElement('span');
             chip.className = 'alloc-chip';
             chip.innerHTML = `<span class="alloc-dot" style="background:${color};"></span><strong>${escapeHtml(h.symbol)}</strong> ${fmtNum.format(pct)}%`;
-            allocLegend.appendChild(chip);
+            legendFrag.appendChild(chip);
           });
 
           if (positiveCash > 0) {
@@ -3996,13 +4056,16 @@
             seg.style.width = `${cashPct}%`;
             seg.style.background = '#94a3b8';
             seg.title = `เงินสดคงเหลือ: ${formatMoney(positiveCash)} บาท (${fmtNum.format(cashPct)}%)`;
-            allocBar.appendChild(seg);
+            barFrag.appendChild(seg);
 
             const chip = document.createElement('span');
             chip.className = 'alloc-chip';
             chip.innerHTML = `<span class="alloc-dot" style="background:#94a3b8;"></span><strong>เงินสด</strong> ${fmtNum.format(cashPct)}%`;
-            allocLegend.appendChild(chip);
+            legendFrag.appendChild(chip);
           }
+
+          allocBar.appendChild(barFrag);
+          allocLegend.appendChild(legendFrag);
         }
 
         // 2. Render Market Price Checker Panel & Sheet 2: มูลค่าหุ้นรายตัว & แยกตาม Broker
@@ -4022,6 +4085,7 @@
         const mpCardsGrid = document.getElementById('mp-cards-grid');
         if (mpDatalist) {
           mpDatalist.innerHTML = '';
+          const dlFrag = document.createDocumentFragment();
           const seenSyms = new Set();
           filteredHoldings.forEach((h) => {
             if (seenSyms.has(h.symbol)) return;
@@ -4029,8 +4093,9 @@
             const opt = document.createElement('option');
             opt.value = h.symbol;
             opt.textContent = `ราคาซื้อขายล่าสุด ${formatMoney(h.lastTradePrice)} บาท`;
-            mpDatalist.appendChild(opt);
+            dlFrag.appendChild(opt);
           });
+          mpDatalist.appendChild(dlFrag);
         }
 
         if (mpCardsGrid) {
@@ -4048,6 +4113,7 @@
             }
             mpCardsGrid.innerHTML = `<div class="kpi-sub" style="grid-column: 1 / -1;">${emptyCardMsg}</div>`;
           } else {
+            const mpFrag = document.createDocumentFragment();
             filteredHoldings.forEach((h) => {
               const card = document.createElement('div');
               card.className = 'mp-stock-card' + (h.isCustomMarketPrice ? ' is-custom' : '');
@@ -4088,8 +4154,9 @@
                   <strong class="calc-val ${plClass}">${plSign}${formatMoney(h.profitLoss)} ฿ (${plSign}${fmtNum.format(h.profitLossPct)}%)</strong>
                 </div>
               `;
-              mpCardsGrid.appendChild(card);
+              mpFrag.appendChild(card);
             });
+            mpCardsGrid.appendChild(mpFrag);
 
             mpCardsGrid.querySelectorAll('.mp-card-input').forEach((inp) => {
               inp.addEventListener('change', (e) => {
@@ -4145,6 +4212,7 @@
           `;
           holdingsTbody.appendChild(tr);
         } else {
+          const holdFrag = document.createDocumentFragment();
           filteredHoldings.forEach((h) => {
             const tr = document.createElement('tr');
             const plClass = h.profitLoss > 0 ? 'text-positive' : (h.profitLoss < 0 ? 'text-negative' : '');
@@ -4199,8 +4267,9 @@
               <td class="num ${plClass}"><strong>${plSign}${formatMoney(h.profitLoss)}</strong>${realizedNoteHtml}</td>
               <td class="num ${plClass}"><strong>${plSign}${fmtNum.format(h.profitLossPct)}%</strong></td>
             `;
-            holdingsTbody.appendChild(tr);
+            holdFrag.appendChild(tr);
           });
+          holdingsTbody.appendChild(holdFrag);
 
           // Bind click on stock symbol in Holdings table to populate Transaction Form
           holdingsTbody.querySelectorAll('.pick-holding-btn').forEach((btn) => {
@@ -4289,6 +4358,7 @@
               </div>
             `;
           } else {
+            const brokerFrag = document.createDocumentFragment();
             filteredBrokerStats.forEach((bs) => {
               const card = document.createElement('div');
               card.className = 'broker-card';
@@ -4325,8 +4395,9 @@
                   <div class="broker-stock-chips">${chipsHtml}</div>
                 </div>
               `;
-              brokerGrid.appendChild(card);
+              brokerFrag.appendChild(card);
             });
+            brokerGrid.appendChild(brokerFrag);
           }
         }
 
@@ -4357,6 +4428,7 @@
           `;
           ledgerTbody.appendChild(tr);
         } else {
+          const ledgerFrag = document.createDocumentFragment();
           filteredRows.forEach((r) => {
             const tr = document.createElement('tr');
             const typeLabelMap = {
@@ -4399,8 +4471,9 @@
                 <button type="button" class="btn btn-danger-ghost delete-tx-btn" data-id="${r.id}">ลบ</button>
               </td>
             `;
-            ledgerTbody.appendChild(tr);
+            ledgerFrag.appendChild(tr);
           });
+          ledgerTbody.appendChild(ledgerFrag);
 
           ledgerTbody.querySelectorAll('.delete-tx-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
