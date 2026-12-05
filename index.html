@@ -115,47 +115,92 @@
       color: var(--muted);
     }
 
-    /* Navigation Tabs */
+    /* Navigation Dropdown List */
+    .header-inner > div:last-child {
+      position: relative;
+    }
+
     .nav-tabs {
-      display: flex;
-      gap: var(--space-2);
-      flex-wrap: wrap;
-      background: var(--surface-subtle);
-      padding: 4px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      min-width: 240px;
+      max-width: 340px;
+      background: var(--surface);
+      padding: 0;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-sm);
     }
 
     .nav-tab {
       font: inherit;
       font-size: 14px;
       font-weight: 600;
-      padding: 8px 14px;
+      padding: 9px 14px;
       border-radius: 7px;
       border: none;
       background: transparent;
       color: var(--ink-secondary);
       cursor: pointer;
       transition: all 0.15s ease;
-      display: inline-flex;
+      display: none;
       align-items: center;
-      gap: 6px;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+    }
+
+    .nav-tab.active {
+      display: inline-flex;
+      background: var(--surface);
+      color: var(--brand);
+    }
+
+    .nav-tab.active::after {
+      content: "▾";
+      font-size: 13px;
+      color: var(--muted);
+      margin-left: auto;
+      transition: transform 0.15s ease;
+    }
+
+    .nav-tabs.open {
+      position: absolute;
+      right: 0;
+      top: 0;
+      z-index: 80;
+      min-width: 290px;
+      max-width: min(360px, calc(100vw - 24px));
+      padding: 6px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      gap: 2px;
+    }
+
+    .nav-tabs.open .nav-tab {
+      display: inline-flex;
+    }
+
+    .nav-tabs.open .nav-tab.active {
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+
+    .nav-tabs.open .nav-tab.active::after {
+      content: "✓";
+      color: var(--brand);
     }
 
     .nav-tab:hover {
       color: var(--ink);
-      background: rgba(15, 23, 42, 0.04);
+      background: var(--surface-subtle);
     }
 
     .nav-tab:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
-    }
-
-    .nav-tab.active {
-      background: var(--surface);
-      color: var(--brand);
-      box-shadow: var(--shadow-sm);
     }
 
     /* Main Container */
@@ -178,31 +223,75 @@
       display: flex;
     }
 
-    /* Overview KPI Grid (Sheet 3: ภาพรวม + Cash Balance) */
+    /* Overview KPI Grid (Sheet 3: ภาพรวม + Cash Balance) — Collapsible Single-Line Bar by Default */
     .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: var(--space-4);
-    }
-
-    .kpi-card {
+      position: relative;
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: var(--space-5);
+      padding: 10px 40px 10px 16px;
       box-shadow: var(--shadow-sm);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
+      cursor: pointer;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .kpi-grid:hover {
+      border-color: var(--brand-border);
+    }
+
+    .kpi-grid::after {
+      content: "▾";
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--brand-soft);
+      border: 1px solid var(--brand-border);
+      color: var(--brand);
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .kpi-card {
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--border);
+      border-radius: 0;
+      padding: 2px 14px 2px 0;
+      box-shadow: none;
+      display: inline-flex;
+      flex-direction: row;
+      align-items: baseline;
+      gap: 8px;
+      flex: 1 1 auto;
+      white-space: nowrap;
+    }
+
+    .kpi-card:last-child {
+      border-right: none;
+      padding-right: 0;
     }
 
     .kpi-label {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
       color: var(--muted);
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
       gap: var(--space-2);
     }
 
@@ -217,9 +306,13 @@
       border-radius: 4px;
     }
 
+    .kpi-grid .kpi-formula-tag {
+      display: none;
+    }
+
     .kpi-value {
       font-family: var(--font-mono);
-      font-size: 26px;
+      font-size: 15px;
       font-weight: 700;
       color: var(--ink);
       letter-spacing: -0.02em;
@@ -228,6 +321,62 @@
     .kpi-sub {
       font-size: 12px;
       color: var(--muted);
+    }
+
+    .kpi-grid .kpi-sub {
+      display: none;
+    }
+
+    /* Expanded Full Cards Mode */
+    .kpi-grid.expanded {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: var(--space-4);
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      padding: 0;
+      box-shadow: none;
+      overflow: visible;
+    }
+
+    .kpi-grid.expanded::after {
+      content: "▴";
+      top: 10px;
+      right: 10px;
+      transform: none;
+      z-index: 5;
+    }
+
+    .kpi-grid.expanded .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: var(--space-5);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-2);
+      white-space: normal;
+    }
+
+    .kpi-grid.expanded .kpi-label {
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .kpi-grid.expanded .kpi-formula-tag {
+      display: inline-block;
+    }
+
+    .kpi-grid.expanded .kpi-value {
+      font-size: 26px;
+    }
+
+    .kpi-grid.expanded .kpi-sub {
+      display: block;
     }
 
     .text-positive {
@@ -294,9 +443,10 @@
       }
     }
 
-    #tab-portfolio section[aria-labelledby="form-heading"] {
+    section[aria-labelledby="form-heading"] {
       width: 100%;
       max-width: 520px;
+      margin: 0 auto;
     }
 
     /* Segmented Transaction Type Selector */
@@ -1385,16 +1535,21 @@
 
       .nav-tabs {
         width: 100%;
-        overflow-x: auto;
-        flex-wrap: nowrap;
-        -webkit-overflow-scrolling: touch;
+        max-width: 100%;
+      }
+
+      .nav-tabs.open {
+        position: absolute;
+        left: 0;
+        right: 0;
+        width: 100%;
+        max-width: 100%;
       }
 
       .nav-tab {
-        white-space: nowrap;
-        flex: 0 0 auto;
+        white-space: normal;
         font-size: 13px;
-        padding: 7px 11px;
+        padding: 8px 12px;
       }
 
       .container {
@@ -1402,16 +1557,16 @@
         gap: var(--space-4);
       }
 
-      .kpi-grid {
+      .kpi-grid.expanded {
         grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
         gap: var(--space-3);
       }
 
-      .kpi-card {
+      .kpi-grid.expanded .kpi-card {
         padding: var(--space-3) var(--space-4);
       }
 
-      .kpi-value {
+      .kpi-grid.expanded .kpi-value {
         font-size: 20px;
       }
 
@@ -1502,7 +1657,9 @@
         </button>
 
         <nav class="nav-tabs" aria-label="ส่วนงานหลัก">
-          <button type="button" class="nav-tab active" data-tab="tab-portfolio">บันทึก &amp; ภาพรวมพอร์ต</button>
+          <button type="button" class="nav-tab active" data-tab="tab-portfolio">ภาพรวมพอร์ต</button>
+          <button type="button" class="nav-tab" data-tab="tab-entry">บันทึกรายการใหม่</button>
+          <button type="button" class="nav-tab" data-tab="tab-ledger">ตารางรายการเดินบัญชี (ครบทั้ง 17 คอลัมน์ + Broker)</button>
           <button type="button" class="nav-tab" data-tab="tab-dca">แผนออมหุ้น DCA &amp; Watchlist</button>
           <button type="button" class="nav-tab" data-tab="tab-prompt">PromptAI ช่วยเทรด</button>
           <button type="button" class="nav-tab" data-tab="tab-storage">ฐานข้อมูล &amp; Import/Export</button>
@@ -1612,176 +1769,6 @@
       </div>
 
       <div class="workspace-grid">
-        <!-- Left Column: Smart Entry Form -->
-        <section class="card" aria-labelledby="form-heading">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title" id="form-heading">บันทึกรายการใหม่</h2>
-              <p class="card-subtitle">เลือกประเภทรายการ ระบบจะคำนวณค่าธรรมเนียม VAT ต้นทุนจริง เงินสดคงเหลือ และจำนวนหุ้นสะสมให้อัตโนมัติ</p>
-            </div>
-          </div>
-
-          <div class="tx-type-group" role="tablist" aria-label="ประเภทรายการ">
-            <button type="button" class="tx-type-btn active" data-type="BUY">ซื้อหุ้น (Buy)</button>
-            <button type="button" class="tx-type-btn" data-type="SELL">ขายหุ้น (Sell)</button>
-            <button type="button" class="tx-type-btn" data-type="DIVIDEND">รับปันผล (XD)</button>
-            <button type="button" class="tx-type-btn" data-type="CASH">ฝาก/ถอนเงินพอร์ต</button>
-          </div>
-
-          <form id="tx-form" class="form-grid" novalidate>
-            <div class="form-group">
-              <label for="tx-date">
-                <span>วันที่ทำรายการ</span>
-                <span class="label-hint" id="tx-date-hint">YYYY-MM-DD</span>
-              </label>
-              <div class="date-picker-wrap" id="wrap-tx-date">
-                <input type="text" id="tx-date" class="date-picker-input" placeholder="YYYY-MM-DD" autocomplete="off" required>
-                <button type="button" class="date-picker-toggle" data-cal-target="tx-date" aria-label="เปิดปฏิทินเลือกวันที่ทำรายการ" title="เปิดปฏิทิน">📅</button>
-                <div class="cal-popover" id="cal-tx-date" role="dialog" aria-label="ปฏิทินวันที่ทำรายการ"></div>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="tx-broker">
-                <span>โบรกเกอร์ (Broker)</span>
-                <button type="button" class="btn-danger-ghost" id="toggle-broker-mgr-btn" style="color:var(--brand); font-weight:600; padding:0 4px;">ตั้งค่าเรท/เพิ่ม</button>
-              </label>
-              <select id="tx-broker" required></select>
-            </div>
-
-            <!-- In-form Broker & Fee Rate Manager -->
-            <div class="broker-manager-box" id="broker-manager-box">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                <strong style="font-size:12px;">ตั้งค่ารายชื่อ Broker และอัตราค่าธรรมเนียมเริ่มต้น</strong>
-                <button type="button" class="btn btn-secondary btn-sm" id="close-broker-mgr-btn">ปิด</button>
-              </div>
-              <div class="broker-list-mini" id="broker-list-mini"></div>
-              <div style="display:grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap:6px; align-items:end; padding-top:4px; border-top:1px dashed var(--border);">
-                <div>
-                  <label for="new-broker-name" style="font-size:11px;">ชื่อ Broker ใหม่</label>
-                  <input type="text" id="new-broker-name" placeholder="เช่น KTX, CGS" style="padding:5px 8px; font-size:12px;">
-                </div>
-                <div>
-                  <label for="new-broker-fee" style="font-size:11px;">Broker (%)</label>
-                  <input type="number" id="new-broker-fee" step="0.001" min="0" value="0.15" style="padding:5px 8px; font-size:12px;">
-                </div>
-                <div>
-                  <label for="new-broker-reg" style="font-size:11px;">Regulator (%)</label>
-                  <input type="number" id="new-broker-reg" step="0.001" min="0" value="0.007" style="padding:5px 8px; font-size:12px;">
-                </div>
-                <button type="button" class="btn btn-primary btn-sm" id="add-broker-btn" style="height:31px;">+ เพิ่ม</button>
-              </div>
-            </div>
-
-            <div class="form-group full" id="group-symbol">
-              <label for="tx-symbol">ชื่อหุ้น (Symbol)</label>
-              <input type="text" id="tx-symbol" placeholder="เช่น PTT, ADVANC, CPALL" autocomplete="off">
-            </div>
-
-            <!-- CASH Fields -->
-            <div class="form-group full" id="group-cash" style="display:none;">
-              <label for="tx-cash-amount">
-                <span>จำนวนเงินเข้าพอร์ต (บาท)</span>
-                <span class="label-hint">ใส่ค่าติดลบกรณีถอนเงินออกจากพอร์ต</span>
-              </label>
-              <input type="number" id="tx-cash-amount" step="0.01" placeholder="เช่น 10000.00">
-            </div>
-
-            <div class="form-group full" id="group-line-balance" style="display:none;">
-              <label for="tx-line-balance">
-                <span>Line Balance (บาท)</span>
-                <span class="label-hint">ไม่บังคับ — เว้นว่างเพื่อใช้ค่าเงินสดคงเหลืออัตโนมัติ</span>
-              </label>
-              <input type="number" id="tx-line-balance" step="0.01" placeholder="คำนวณตามเงินสดคงเหลืออัตโนมัติ">
-            </div>
-
-            <!-- BUY / SELL Fields -->
-            <div class="form-group" id="group-price">
-              <label for="tx-price">ราคาหุ้น (บาท/หุ้น)</label>
-              <input type="number" id="tx-price" step="0.01" min="0" placeholder="0.00">
-            </div>
-
-            <div class="form-group" id="group-qty">
-              <label for="tx-qty">จำนวนหุ้น</label>
-              <input type="number" id="tx-qty" step="1" min="1" placeholder="เช่น 100">
-            </div>
-
-            <!-- DIVIDEND Fields -->
-            <div class="form-group" id="group-xd-date" style="display:none;">
-              <label for="tx-xd-date">
-                <span>XD Date</span>
-                <span class="label-hint" id="tx-xd-date-hint">YYYY-MM-DD</span>
-              </label>
-              <div class="date-picker-wrap" id="wrap-tx-xd-date">
-                <input type="text" id="tx-xd-date" class="date-picker-input" placeholder="YYYY-MM-DD" autocomplete="off">
-                <button type="button" class="date-picker-toggle" data-cal-target="tx-xd-date" aria-label="เปิดปฏิทินเลือก XD Date" title="เปิดปฏิทิน">📅</button>
-                <div class="cal-popover" id="cal-tx-xd-date" role="dialog" aria-label="ปฏิทิน XD Date"></div>
-              </div>
-            </div>
-
-            <div class="form-group" id="group-dps">
-              <label for="tx-dps">ปันผล/หุ้น (บาท)</label>
-              <input type="number" id="tx-dps" step="0.0001" min="0" placeholder="เช่น 0.50">
-            </div>
-
-            <div class="form-group" id="group-div-qty" style="display:none;">
-              <label for="tx-div-qty">
-                <span>จำนวนหุ้นที่ได้ปันผล</span>
-                <span class="label-hint">ดึงจากพอร์ตอัตโนมัติ</span>
-              </label>
-              <input type="number" id="tx-div-qty" step="1" min="1" placeholder="เช่น 1000">
-            </div>
-
-            <div class="form-group" id="group-div-tax" style="display:none;">
-              <label for="tx-div-tax">
-                <span>ภาษีปันผล (บาท)</span>
-                <span class="label-hint">ค่าเริ่มต้น 10%</span>
-              </label>
-              <input type="number" id="tx-div-tax" step="0.01" min="0" placeholder="0.00">
-            </div>
-
-            <!-- Fee Rate Settings for Buy/Sell -->
-            <div class="form-group full" id="group-fee-rates">
-              <div class="fee-settings-row">
-                <span>อัตราค่าธรรมเนียม:</span>
-                <label>Broker (%): <input type="number" id="rate-broker" value="0.15" step="0.001" min="0"></label>
-                <label>Regulator (%): <input type="number" id="rate-reg" value="0.007" step="0.001" min="0"></label>
-                <span>VAT: 7% ของค่าธรรมเนียม</span>
-              </div>
-            </div>
-
-            <!-- Auto-calculated Breakdown Box -->
-            <div class="calc-preview-box" id="calc-preview">
-              <div class="calc-row">
-                <span id="preview-gross-label">มูลค่าซื้อขาย (ราคา × จำนวน)</span>
-                <span class="calc-val" id="preview-gross">0.00 บาท</span>
-              </div>
-              <div class="calc-row" id="preview-fee-row">
-                <span>Broker Fee + Regulator Fee</span>
-                <span class="calc-val" id="preview-fees">0.00 บาท</span>
-              </div>
-              <div class="calc-row" id="preview-vat-row">
-                <span>VAT (7%)</span>
-                <span class="calc-val" id="preview-vat">0.00 บาท</span>
-              </div>
-              <div class="calc-row total">
-                <span id="preview-net-label">ต้นทุนจริงสุทธิ (รวมค่าธรรมเนียม)</span>
-                <span class="calc-val" id="preview-net">0.00 บาท</span>
-              </div>
-              <div class="calc-row" id="preview-realized-row" style="display:none; padding-top:4px; border-top:1px dotted var(--border);">
-                <span>กำไร/ขาดทุนจากการขายครั้งนี้ (เทียบต้นทุนเฉลี่ย)</span>
-                <span class="calc-val" id="preview-realized-pl">0.00 บาท</span>
-              </div>
-            </div>
-
-            <div class="form-error" id="form-error" role="alert"></div>
-
-            <div class="form-group full">
-              <button type="submit" class="btn btn-primary" id="submit-tx-btn">บันทึกรายการลงตาราง</button>
-            </div>
-          </form>
-        </section>
-
         <!-- Right Column: Sheet 2 (มูลค่าหุ้นรายตัว) -->
         <section class="card" aria-labelledby="holdings-heading">
           <div class="card-header">
@@ -1868,7 +1855,182 @@
         </div>
         <div class="broker-summary-grid" id="broker-summary-grid"></div>
       </section>
+    </div>
 
+    <!-- TAB: บันทึกรายการใหม่ -->
+    <div id="tab-entry" class="tab-panel">
+      <section class="card" aria-labelledby="form-heading">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" id="form-heading">บันทึกรายการใหม่</h2>
+            <p class="card-subtitle">เลือกประเภทรายการ ระบบจะคำนวณค่าธรรมเนียม VAT ต้นทุนจริง เงินสดคงเหลือ และจำนวนหุ้นสะสมให้อัตโนมัติ</p>
+          </div>
+        </div>
+
+        <div class="tx-type-group" role="tablist" aria-label="ประเภทรายการ">
+          <button type="button" class="tx-type-btn active" data-type="BUY">ซื้อหุ้น (Buy)</button>
+          <button type="button" class="tx-type-btn" data-type="SELL">ขายหุ้น (Sell)</button>
+          <button type="button" class="tx-type-btn" data-type="DIVIDEND">รับปันผล (XD)</button>
+          <button type="button" class="tx-type-btn" data-type="CASH">ฝาก/ถอนเงินพอร์ต</button>
+        </div>
+
+        <form id="tx-form" class="form-grid" novalidate>
+          <div class="form-group">
+            <label for="tx-date">
+              <span>วันที่ทำรายการ</span>
+              <span class="label-hint" id="tx-date-hint">YYYY-MM-DD</span>
+            </label>
+            <div class="date-picker-wrap" id="wrap-tx-date">
+              <input type="text" id="tx-date" class="date-picker-input" placeholder="YYYY-MM-DD" autocomplete="off" required>
+              <button type="button" class="date-picker-toggle" data-cal-target="tx-date" aria-label="เปิดปฏิทินเลือกวันที่ทำรายการ" title="เปิดปฏิทิน">📅</button>
+              <div class="cal-popover" id="cal-tx-date" role="dialog" aria-label="ปฏิทินวันที่ทำรายการ"></div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="tx-broker">
+              <span>โบรกเกอร์ (Broker)</span>
+              <button type="button" class="btn-danger-ghost" id="toggle-broker-mgr-btn" style="color:var(--brand); font-weight:600; padding:0 4px;">ตั้งค่าเรท/เพิ่ม</button>
+            </label>
+            <select id="tx-broker" required></select>
+          </div>
+
+          <!-- In-form Broker & Fee Rate Manager -->
+          <div class="broker-manager-box" id="broker-manager-box">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <strong style="font-size:12px;">ตั้งค่ารายชื่อ Broker และอัตราค่าธรรมเนียมเริ่มต้น</strong>
+              <button type="button" class="btn btn-secondary btn-sm" id="close-broker-mgr-btn">ปิด</button>
+            </div>
+            <div class="broker-list-mini" id="broker-list-mini"></div>
+            <div style="display:grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap:6px; align-items:end; padding-top:4px; border-top:1px dashed var(--border);">
+              <div>
+                <label for="new-broker-name" style="font-size:11px;">ชื่อ Broker ใหม่</label>
+                <input type="text" id="new-broker-name" placeholder="เช่น KTX, CGS" style="padding:5px 8px; font-size:12px;">
+              </div>
+              <div>
+                <label for="new-broker-fee" style="font-size:11px;">Broker (%)</label>
+                <input type="number" id="new-broker-fee" step="0.001" min="0" value="0.15" style="padding:5px 8px; font-size:12px;">
+              </div>
+              <div>
+                <label for="new-broker-reg" style="font-size:11px;">Regulator (%)</label>
+                <input type="number" id="new-broker-reg" step="0.001" min="0" value="0.007" style="padding:5px 8px; font-size:12px;">
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="add-broker-btn" style="height:31px;">+ เพิ่ม</button>
+            </div>
+          </div>
+
+          <div class="form-group full" id="group-symbol">
+            <label for="tx-symbol">ชื่อหุ้น (Symbol)</label>
+            <input type="text" id="tx-symbol" placeholder="เช่น PTT, ADVANC, CPALL" autocomplete="off">
+          </div>
+
+          <!-- CASH Fields -->
+          <div class="form-group full" id="group-cash" style="display:none;">
+            <label for="tx-cash-amount">
+              <span>จำนวนเงินเข้าพอร์ต (บาท)</span>
+              <span class="label-hint">ใส่ค่าติดลบกรณีถอนเงินออกจากพอร์ต</span>
+            </label>
+            <input type="number" id="tx-cash-amount" step="0.01" placeholder="เช่น 10000.00">
+          </div>
+
+          <div class="form-group full" id="group-line-balance" style="display:none;">
+            <label for="tx-line-balance">
+              <span>Line Balance (บาท)</span>
+              <span class="label-hint">ไม่บังคับ — เว้นว่างเพื่อใช้ค่าเงินสดคงเหลืออัตโนมัติ</span>
+            </label>
+            <input type="number" id="tx-line-balance" step="0.01" placeholder="คำนวณตามเงินสดคงเหลืออัตโนมัติ">
+          </div>
+
+          <!-- BUY / SELL Fields -->
+          <div class="form-group" id="group-price">
+            <label for="tx-price">ราคาหุ้น (บาท/หุ้น)</label>
+            <input type="number" id="tx-price" step="0.01" min="0" placeholder="0.00">
+          </div>
+
+          <div class="form-group" id="group-qty">
+            <label for="tx-qty">จำนวนหุ้น</label>
+            <input type="number" id="tx-qty" step="1" min="1" placeholder="เช่น 100">
+          </div>
+
+          <!-- DIVIDEND Fields -->
+          <div class="form-group" id="group-xd-date" style="display:none;">
+            <label for="tx-xd-date">
+              <span>XD Date</span>
+              <span class="label-hint" id="tx-xd-date-hint">YYYY-MM-DD</span>
+            </label>
+            <div class="date-picker-wrap" id="wrap-tx-xd-date">
+              <input type="text" id="tx-xd-date" class="date-picker-input" placeholder="YYYY-MM-DD" autocomplete="off">
+              <button type="button" class="date-picker-toggle" data-cal-target="tx-xd-date" aria-label="เปิดปฏิทินเลือก XD Date" title="เปิดปฏิทิน">📅</button>
+              <div class="cal-popover" id="cal-tx-xd-date" role="dialog" aria-label="ปฏิทิน XD Date"></div>
+            </div>
+          </div>
+
+          <div class="form-group" id="group-dps">
+            <label for="tx-dps">ปันผล/หุ้น (บาท)</label>
+            <input type="number" id="tx-dps" step="0.0001" min="0" placeholder="เช่น 0.50">
+          </div>
+
+          <div class="form-group" id="group-div-qty" style="display:none;">
+            <label for="tx-div-qty">
+              <span>จำนวนหุ้นที่ได้ปันผล</span>
+              <span class="label-hint">ดึงจากพอร์ตอัตโนมัติ</span>
+            </label>
+            <input type="number" id="tx-div-qty" step="1" min="1" placeholder="เช่น 1000">
+          </div>
+
+          <div class="form-group" id="group-div-tax" style="display:none;">
+            <label for="tx-div-tax">
+              <span>ภาษีปันผล (บาท)</span>
+              <span class="label-hint">ค่าเริ่มต้น 10%</span>
+            </label>
+            <input type="number" id="tx-div-tax" step="0.01" min="0" placeholder="0.00">
+          </div>
+
+          <!-- Fee Rate Settings for Buy/Sell -->
+          <div class="form-group full" id="group-fee-rates">
+            <div class="fee-settings-row">
+              <span>อัตราค่าธรรมเนียม:</span>
+              <label>Broker (%): <input type="number" id="rate-broker" value="0.15" step="0.001" min="0"></label>
+              <label>Regulator (%): <input type="number" id="rate-reg" value="0.007" step="0.001" min="0"></label>
+              <span>VAT: 7% ของค่าธรรมเนียม</span>
+            </div>
+          </div>
+
+          <!-- Auto-calculated Breakdown Box -->
+          <div class="calc-preview-box" id="calc-preview">
+            <div class="calc-row">
+              <span id="preview-gross-label">มูลค่าซื้อขาย (ราคา × จำนวน)</span>
+              <span class="calc-val" id="preview-gross">0.00 บาท</span>
+            </div>
+            <div class="calc-row" id="preview-fee-row">
+              <span>Broker Fee + Regulator Fee</span>
+              <span class="calc-val" id="preview-fees">0.00 บาท</span>
+            </div>
+            <div class="calc-row" id="preview-vat-row">
+              <span>VAT (7%)</span>
+              <span class="calc-val" id="preview-vat">0.00 บาท</span>
+            </div>
+            <div class="calc-row total">
+              <span id="preview-net-label">ต้นทุนจริงสุทธิ (รวมค่าธรรมเนียม)</span>
+              <span class="calc-val" id="preview-net">0.00 บาท</span>
+            </div>
+            <div class="calc-row" id="preview-realized-row" style="display:none; padding-top:4px; border-top:1px dotted var(--border);">
+              <span>กำไร/ขาดทุนจากการขายครั้งนี้ (เทียบต้นทุนเฉลี่ย)</span>
+              <span class="calc-val" id="preview-realized-pl">0.00 บาท</span>
+            </div>
+          </div>
+
+          <div class="form-error" id="form-error" role="alert"></div>
+
+          <div class="form-group full">
+            <button type="submit" class="btn btn-primary" id="submit-tx-btn">บันทึกรายการลงตาราง</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <!-- TAB: ตารางรายการเดินบัญชี (ครบทั้ง 17 คอลัมน์ + Broker) -->
+    <div id="tab-ledger" class="tab-panel">
       <!-- Bottom Full-Width Table: Sheet 1 (รายการ 17 คอลัมน์ + Broker) -->
       <section class="card" aria-labelledby="ledger-heading">
         <div class="card-header">
@@ -3100,17 +3262,48 @@
         }
       });
 
-      // Tab Navigation
+      // Tab Navigation (Dropdown List)
+      const kpiGridEl = document.querySelector('.kpi-grid');
+      if (kpiGridEl) {
+        kpiGridEl.setAttribute('tabindex', '0');
+        kpiGridEl.setAttribute('role', 'button');
+        kpiGridEl.setAttribute('aria-expanded', 'false');
+        const toggleKpiExpand = () => {
+          const isExp = kpiGridEl.classList.toggle('expanded');
+          kpiGridEl.setAttribute('aria-expanded', isExp ? 'true' : 'false');
+        };
+        kpiGridEl.addEventListener('click', toggleKpiExpand);
+        kpiGridEl.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleKpiExpand();
+          }
+        });
+      }
+
+      const navTabsEl = document.querySelector('.nav-tabs');
       const navTabs = document.querySelectorAll('.nav-tab');
       const tabPanels = document.querySelectorAll('.tab-panel');
       navTabs.forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
+          if (e.isTrusted && navTabsEl && !navTabsEl.classList.contains('open')) {
+            e.stopPropagation();
+            navTabsEl.classList.add('open');
+            return;
+          }
           navTabs.forEach((b) => b.classList.remove('active'));
           tabPanels.forEach((p) => p.classList.remove('active'));
           btn.classList.add('active');
           const target = document.getElementById(btn.getAttribute('data-tab'));
           if (target) target.classList.add('active');
+          if (navTabsEl) navTabsEl.classList.remove('open');
         });
+      });
+
+      document.addEventListener('click', (e) => {
+        if (navTabsEl && !e.target.closest('.nav-tabs')) {
+          navTabsEl.classList.remove('open');
+        }
       });
 
       // Transaction Type Switching
@@ -4017,6 +4210,9 @@
               const price = parseFloat(btn.getAttribute('data-price'));
               const qty = parseFloat(btn.getAttribute('data-qty'));
 
+              const entryTabBtn = document.querySelector('[data-tab="tab-entry"]');
+              if (entryTabBtn) entryTabBtn.click();
+
               // If currently in CASH mode, switch to BUY mode so stock fields are shown
               if (currentTxType === 'CASH') {
                 const buyBtn = document.querySelector('.tx-type-btn[data-type="BUY"]');
@@ -4281,8 +4477,8 @@
                 const found = dcaPlans.find((p) => String(p.id) === String(id));
                 if (!found) return;
 
-                // Switch to Portfolio tab
-                document.querySelector('[data-tab="tab-portfolio"]').click();
+                // Switch to Entry tab
+                document.querySelector('[data-tab="tab-entry"]').click();
                 // Switch to BUY mode
                 document.querySelector('.tx-type-btn[data-type="BUY"]').click();
 
