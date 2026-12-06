@@ -1927,8 +1927,12 @@
           </div>
 
           <div class="form-group full" id="group-symbol">
-            <label for="tx-symbol">ชื่อหุ้น (Symbol)</label>
-            <input type="text" id="tx-symbol" placeholder="เช่น PTT, ADVANC, CPALL" autocomplete="off">
+            <label for="tx-symbol">
+              <span>ชื่อหุ้น (Symbol)</span>
+              <span class="label-hint" id="tx-symbol-held-hint" style="color:var(--brand); font-weight:600;">จำนวนหุ้นที่มีอยู่: 0 หุ้น</span>
+            </label>
+            <input type="text" id="tx-symbol" list="mp-symbol-datalist" placeholder="เช่น PTT, ADVANC, CPALL" autocomplete="off">
+            <div id="tx-quick-holdings-bar" class="broker-stock-chips" style="margin-top:4px;"></div>
           </div>
 
           <!-- CASH Fields -->
@@ -1955,7 +1959,10 @@
           </div>
 
           <div class="form-group" id="group-qty">
-            <label for="tx-qty">จำนวนหุ้น</label>
+            <label for="tx-qty">
+              <span>จำนวนหุ้น</span>
+              <span class="label-hint" id="tx-qty-held-hint" style="color:var(--brand); font-weight:600;">มีอยู่: 0 หุ้น</span>
+            </label>
             <input type="number" id="tx-qty" step="1" min="1" placeholder="เช่น 100">
           </div>
 
@@ -2005,6 +2012,10 @@
 
           <!-- Auto-calculated Breakdown Box -->
           <div class="calc-preview-box" id="calc-preview">
+            <div class="calc-row" id="preview-shares-row">
+              <span id="preview-shares-label">จำนวนหุ้นที่มีอยู่ในพอร์ต</span>
+              <span class="calc-val" id="preview-shares-val">0 หุ้น</span>
+            </div>
             <div class="calc-row">
               <span id="preview-gross-label">มูลค่าซื้อขาย (ราคา × จำนวน)</span>
               <span class="calc-val" id="preview-gross">0.00 บาท</span>
@@ -3712,13 +3723,57 @@
         const netVal = document.getElementById('preview-net');
         const realizedRow = document.getElementById('preview-realized-row');
         const realizedVal = document.getElementById('preview-realized-pl');
+        const sharesRow = document.getElementById('preview-shares-row');
+        const sharesLabel = document.getElementById('preview-shares-label');
+        const sharesVal = document.getElementById('preview-shares-val');
+        const symHeldHint = document.getElementById('tx-symbol-held-hint');
+        const qtyHeldHint = document.getElementById('tx-qty-held-hint');
 
         if (realizedRow) realizedRow.style.display = 'none';
+
+        const sym = (document.getElementById('tx-symbol').value || '').trim().toUpperCase();
+        const brokerName = document.getElementById('tx-broker').value;
+        const computed = computePortfolio();
+        const hbKey = `${sym}__${brokerName}`;
+        const hb = sym ? computed.holdingsByBrokerMap[hbKey] : null;
+        const hAll = sym ? computed.holdingsMap[sym] : null;
+        const heldInBroker = hb ? hb.qty : 0;
+        const heldTotal = hAll ? hAll.qty : 0;
+        const avgCostInBroker = (hb && hb.qty > 0) ? (hb.costBasis / hb.qty) : ((hAll && hAll.qty > 0) ? (hAll.costBasis / hAll.qty) : 0);
+
+        if (symHeldHint) {
+          if (!sym) {
+            const totalActiveSyms = computed.holdingsList.filter((item) => item.qty > 0).length;
+            symHeldHint.textContent = totalActiveSyms > 0
+              ? `มีหุ้นในพอร์ต ${totalActiveSyms} รายการ (พิมพ์หรือคลิกเลือกด้านล่าง)`
+              : 'จำนวนหุ้นที่มีอยู่: 0 หุ้น';
+          } else if (heldInBroker > 0) {
+            const extraAll = heldTotal > heldInBroker ? ` • รวมทุก Broker ${formatQty(heldTotal)} หุ้น` : '';
+            symHeldHint.textContent = `มีอยู่ใน ${brokerName}: ${formatQty(heldInBroker)} หุ้น (ต้นทุนเฉลี่ย ${formatMoney(avgCostInBroker)} ฿)${extraAll}`;
+          } else if (heldTotal > 0) {
+            symHeldHint.textContent = `ใน ${brokerName}: 0 หุ้น (มีใน Broker อื่นรวม ${formatQty(heldTotal)} หุ้น)`;
+          } else {
+            symHeldHint.textContent = `ยังไม่มีหุ้น ${sym} ในพอร์ต (0 หุ้น)`;
+          }
+        }
+
+        if (qtyHeldHint) {
+          qtyHeldHint.textContent = sym
+            ? `มีอยู่ใน ${brokerName}: ${formatQty(heldInBroker)} หุ้น`
+            : `มีอยู่: 0 หุ้น`;
+        }
 
         if (currentTxType === 'BUY' || currentTxType === 'SELL') {
           const price = parseFloat(document.getElementById('tx-price').value) || 0;
           const qty = parseFloat(document.getElementById('tx-qty').value) || 0;
           const res = calculateTradeBreakdown(price, qty, currentTxType);
+
+          if (sharesRow && sharesLabel && sharesVal) {
+            sharesRow.style.display = 'flex';
+            const afterQty = currentTxType === 'BUY' ? (heldInBroker + qty) : Math.max(0, heldInBroker - qty);
+            sharesLabel.textContent = `จำนวนหุ้นที่มีอยู่ (${brokerName}) → หลัง${currentTxType === 'BUY' ? 'ซื้อ' : 'ขาย'}`;
+            sharesVal.textContent = `${formatQty(heldInBroker)} หุ้น → ${formatQty(afterQty)} หุ้น`;
+          }
 
           feeRow.style.display = 'flex';
           vatRow.style.display = 'flex';
@@ -3732,13 +3787,7 @@
 
           if (currentTxType === 'SELL' && realizedRow && realizedVal) {
             realizedRow.style.display = 'flex';
-            const sym = (document.getElementById('tx-symbol').value || '').trim().toUpperCase();
-            const brokerName = document.getElementById('tx-broker').value;
-            const computed = computePortfolio();
-            const hbKey = `${sym}__${brokerName}`;
-            const hb = computed.holdingsByBrokerMap[hbKey];
-            const h = computed.holdingsMap[sym];
-            const avgCost = (hb && hb.qty > 0) ? (hb.costBasis / hb.qty) : ((h && h.qty > 0) ? (h.costBasis / h.qty) : 0);
+            const avgCost = avgCostInBroker;
 
             if (qty > 0 && price > 0 && avgCost > 0) {
               const costOfSold = avgCost * qty;
@@ -3761,6 +3810,12 @@
           const tax = parseFloat(document.getElementById('tx-div-tax').value) || 0;
           const netDiv = Math.max(0, grossDiv - tax);
 
+          if (sharesRow && sharesLabel && sharesVal) {
+            sharesRow.style.display = 'flex';
+            sharesLabel.textContent = `จำนวนหุ้นที่มีอยู่ในพอร์ต (${brokerName})`;
+            sharesVal.textContent = `${formatQty(heldInBroker)} หุ้น (รวมทุก Broker: ${formatQty(heldTotal)} หุ้น)`;
+          }
+
           feeRow.style.display = 'flex';
           vatRow.style.display = 'none';
           grossLabel.textContent = 'เงินปันผลก่อนภาษี (ปันผล/หุ้น × จำนวน)';
@@ -3770,6 +3825,7 @@
           netLabel.textContent = 'ปันผลรับสุทธิเข้าพอร์ต';
           netVal.textContent = `${formatMoney(netDiv)} บาท`;
         } else if (currentTxType === 'CASH') {
+          if (sharesRow) sharesRow.style.display = 'none';
           const cashAmt = parseFloat(document.getElementById('tx-cash-amount').value) || 0;
           feeRow.style.display = 'none';
           vatRow.style.display = 'none';
@@ -3798,8 +3854,19 @@
           brokerConfigMap.set(brokers[b].name, brokers[b]);
         }
 
-        for (let i = 0; i < transactions.length; i++) {
-          const tx = transactions[i];
+        const typeOrder = { CASH: 1, BUY: 2, DIVIDEND: 3, SELL: 4 };
+        const sortedTx = transactions
+          .map((tx, idx) => ({ tx, idx, iso: normalizeDateToISO(tx.date || '') }))
+          .sort((a, b) => {
+            if (a.iso !== b.iso) return a.iso.localeCompare(b.iso);
+            const oa = typeOrder[a.tx.type] || 9;
+            const ob = typeOrder[b.tx.type] || 9;
+            if (oa !== ob) return oa - ob;
+            return a.idx - b.idx;
+          });
+
+        for (let i = 0; i < sortedTx.length; i++) {
+          const tx = sortedTx[i].tx;
           const sym = (tx.symbol || '').trim().toUpperCase();
           const brokerName = (tx.broker || defaultBrokerName).trim();
 
@@ -4009,8 +4076,10 @@
           const sellFeeRate = ((Number(bCfg.brokerFeePct) || 0) / 100 + (Number(bCfg.regFeePct) || 0) / 100) * 1.07;
           const estSellFeeVat = hb.qty > 0 ? marketVal * sellFeeRate : 0;
           const unrealizedPL = hb.qty > 0 ? (marketVal - estSellFeeVat - hb.costBasis) : 0;
+          const unrealizedPLPct = hb.costBasis > 0 ? (unrealizedPL / hb.costBasis) * 100 : 0;
           const profitLoss = unrealizedPL + hb.realizedPL + hb.netDividend;
-          const baseCostForPL = hb.costBasis > 0 ? hb.costBasis : hb.soldCostBasis;
+          const totalInvestedCost = hb.costBasis + hb.soldCostBasis;
+          const baseCostForPL = totalInvestedCost > 0 ? totalInvestedCost : (hb.costBasis > 0 ? hb.costBasis : hb.soldCostBasis);
           const profitLossPct = baseCostForPL > 0 ? (profitLoss / baseCostForPL) * 100 : 0;
 
           return {
@@ -4031,6 +4100,7 @@
             soldCostBasis: hb.soldCostBasis,
             realizedPL: hb.realizedPL,
             unrealizedPL,
+            unrealizedPLPct,
             profitLoss,
             profitLossPct
           };
@@ -4086,14 +4156,20 @@
             }
           });
 
+          // Sync holdingsMap[h.symbol] with exact per-broker sum
+          h.qty = qty;
+          h.costBasis = costBasis;
+
           const marketVal = currentPrice * qty;
           const avgCost = qty > 0 ? costBasis / qty : 0;
           const weightPct = totalMarketValPreliminary > 0 ? (marketVal / totalMarketValPreliminary) * 100 : 0;
           const baseCostForYoc = costBasis > 0 ? costBasis : soldCostBasis;
           const yocPct = baseCostForYoc > 0 ? (netDividend / baseCostForYoc) * 100 : 0;
           const unrealizedPL = qty > 0 ? (marketVal - estSellFeeVat - costBasis) : 0;
+          const unrealizedPLPct = costBasis > 0 ? (unrealizedPL / costBasis) * 100 : 0;
           const profitLoss = unrealizedPL + realizedPL + netDividend;
-          const baseCostForPL = costBasis > 0 ? costBasis : soldCostBasis;
+          const totalInvestedCost = costBasis + soldCostBasis;
+          const baseCostForPL = totalInvestedCost > 0 ? totalInvestedCost : (costBasis > 0 ? costBasis : soldCostBasis);
           const profitLossPct = baseCostForPL > 0 ? (profitLoss / baseCostForPL) * 100 : 0;
 
           return {
@@ -4114,6 +4190,7 @@
             soldCostBasis,
             realizedPL,
             unrealizedPL,
+            unrealizedPLPct,
             profitLoss,
             profitLossPct
           };
@@ -4355,6 +4432,22 @@
                 ? `<span>ต้นทุนที่ขาย: <strong>${formatMoney(h.soldCostBasis)}</strong></span>`
                 : `<span>ต้นทุนเฉลี่ย: <strong>${formatMoney(h.avgCost)}</strong></span>`;
 
+              const uSign = h.unrealizedPL > 0 ? '+' : '';
+              const rSign = h.realizedPL > 0 ? '+' : '';
+              const subBreakdownParts = [];
+              if (h.qty > 0) {
+                subBreakdownParts.push(`หุ้นที่ถือ: ${uSign}${formatMoney(h.unrealizedPL)} ฿`);
+              }
+              if (h.realizedPL !== 0) {
+                subBreakdownParts.push(`ขายจริง: ${rSign}${formatMoney(h.realizedPL)} ฿`);
+              }
+              if (h.netDividend > 0) {
+                subBreakdownParts.push(`ปันผล: +${formatMoney(h.netDividend)} ฿`);
+              }
+              const subBreakdownHtml = subBreakdownParts.length > 0
+                ? `<div class="kpi-sub" style="font-size:11px; color:var(--ink-secondary);">${subBreakdownParts.join(' • ')}</div>`
+                : '';
+
               card.innerHTML = `
                 <div class="mp-stock-head">
                   <div>
@@ -4381,6 +4474,7 @@
                   >
                   ${h.isCustomMarketPrice ? `<button type="button" class="btn btn-danger-ghost mp-reset-single-btn" data-symbol="${escapeHtml(h.symbol)}" title="รีเซ็ตกลับเป็นราคาซื้อขายล่าสุด (${formatMoney(h.lastTradePrice)})">↺</button>` : ''}
                 </div>
+                ${subBreakdownHtml}
                 <div style="display:flex; justify-content:space-between; font-size:12px; padding-top:2px; border-top:1px dashed var(--border);">
                   <span class="kpi-sub">สถานะสุทธิ:</span>
                   <strong class="calc-val ${plClass}">${plSign}${formatMoney(h.profitLoss)} ฿ (${plSign}${fmtNum.format(h.profitLossPct)}%)</strong>
@@ -4806,6 +4900,48 @@
             });
           }
         }
+
+        // 5. Render Quick Holdings Bar inside Entry Form (บันทึกรายการใหม่)
+        const quickHoldBar = document.getElementById('tx-quick-holdings-bar');
+        if (quickHoldBar) {
+          quickHoldBar.innerHTML = '';
+          const activeHoldings = data.holdingsByBrokerList.filter((r) => r.qty > 0);
+          if (activeHoldings.length > 0) {
+            const qFrag = document.createDocumentFragment();
+            activeHoldings.forEach((r) => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'clickable-symbol-btn';
+              btn.style.fontSize = '11px';
+              btn.style.padding = '2px 8px';
+              btn.title = `คลิกเพื่อเลือก ${r.symbol} (${r.broker}) จำนวนที่มีอยู่ ${formatQty(r.qty)} หุ้น`;
+              btn.innerHTML = `<span>${escapeHtml(r.symbol)} (${escapeHtml(r.broker)}): <strong>${formatQty(r.qty)} หุ้น</strong></span>`;
+              btn.addEventListener('click', () => {
+                const brokerSelect = document.getElementById('tx-broker');
+                if (brokers.some((b) => b.name === r.broker)) {
+                  brokerSelect.value = r.broker;
+                  applySelectedBrokerRates();
+                }
+                document.getElementById('tx-symbol').value = r.symbol;
+                if (currentTxType === 'SELL') {
+                  document.getElementById('tx-qty').value = r.qty;
+                  if (r.currentPrice > 0) document.getElementById('tx-price').value = r.currentPrice;
+                } else if (currentTxType === 'DIVIDEND') {
+                  prefillDividendQty(false);
+                } else if (currentTxType === 'BUY') {
+                  if (r.currentPrice > 0 && !document.getElementById('tx-price').value) {
+                    document.getElementById('tx-price').value = r.currentPrice;
+                  }
+                }
+                updateLivePreview();
+              });
+              qFrag.appendChild(btn);
+            });
+            quickHoldBar.appendChild(qFrag);
+          }
+        }
+
+        updateLivePreview();
       }
 
       // Broker Dropdown & Manager Events
